@@ -8,11 +8,11 @@ A learning project: AI agents handle refunds over REST microservices, using RAG 
 
 | Step | What happens | What can go wrong |
 |---|---|---|
-| 1. Request | Customer asks for a refund | |
-| 2. Find order | Look up the order and payment | |
-| 3. Check policy | Find the rule that applies | |
-| 4. Decide | Propose approve or reject | |
-| 5. Approve | A person confirms | |
-| 6. Move money | Refund through the payment service | |
-| 7. Update records | Mark order and payment refunded | |
-| 8. Tell customer | Send the outcome | |
+| 1. Request | Customer asks for a refund | Unclear request, duplicate request, or someone posing as the customer |
+| 2. Find order | Look up the order and payment | Order not found, belongs to another customer, or payment never completed |
+| 3. Check policy | Find the rule that applies | Outdated or conflicting rule, or no rule covers the case |
+| 4. Decide | Propose approve or reject | Wrong amount, already refunded, or decision can't be explained |
+| 5. Approve | A person confirms | Wrong approver, approval without checking, or request waits too long |
+| 6. Move money | Refund through the payment service | Paid twice, provider rejects it, or timeout with unknown result |
+| 7. Update records | Mark order and payment refunded | Money moved but records not updated |
+| 8. Tell customer | Send the outcome | Message not sent, wrong outcome, or personal data exposed |

@@ -1,0 +1,147 @@
+openapi: 3.0.3
+info:
+  title: RefundDesk Payments API
+  version: 0.1.0
+  description: Records payments and refunds them. Amounts are in the smallest currency unit, such as paise.
+  contact:
+    name: RefundDesk on GitHub
+    url: https://github.com/saurabhsmahajan/refunddesk
+servers:
+  - url: http://localhost:8000
+    description: Local development
+tags:
+  - name: Payments
+    description: Record and read payments.
+  - name: Refunds
+    description: Create and read refunds.
+paths:
+  /payments:
+    post:
+      summary: Record a payment
+      operationId: recordPayment
+      description: Records a payment made for an order.
+      tags: [Payments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tenantId, orderId, amount, currency]
+              properties:
+                tenantId: { type: string, example: arcaence }
+                orderId: { type: string, example: ORD-1001 }
+                amount: { type: integer, minimum: 1, example: 100000 }
+                currency: { type: string, example: INR }
+      responses:
+        "201":
+          description: Payment recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400":
+          description: Missing or invalid field
+  /payments/{paymentId}:
+    get:
+      summary: Read a payment
+      operationId: getPayment
+      description: Returns one payment with its captured and refunded amounts.
+      tags: [Payments]
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string, example: PAY-123 }
+      responses:
+        "200":
+          description: Payment found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "404":
+          description: No such payment
+  /payments/{paymentId}/refunds:
+    post:
+      summary: Refund all or part of a payment
+      operationId: createRefund
+      description: Refunds up to the captured amount not yet refunded. Repeats with the same Idempotency-Key must not refund twice.
+      tags: [Refunds]
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string, example: PAY-123 }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, example: 7f3c9a10-refund-1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, reason]
+              properties:
+                amount: { type: integer, minimum: 1, example: 30000 }
+                reason: { type: string, example: Damaged item }
+      responses:
+        "201":
+          description: Refund created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+        "400":
+          description: Missing or invalid field
+        "404":
+          description: No such payment
+        "409":
+          description: Payment is not in a refundable state
+        "422":
+          description: Amount exceeds the refundable balance
+  /refunds/{refundId}:
+    get:
+      summary: Read a refund
+      operationId: getRefund
+      description: Returns one refund and its current status.
+      tags: [Refunds]
+      parameters:
+        - name: refundId
+          in: path
+          required: true
+          schema: { type: string, example: REF-55 }
+      responses:
+        "200":
+          description: Refund found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+        "404":
+          description: No such refund
+components:
+  schemas:
+    Payment:
+      type: object
+      properties:
+        paymentId: { type: string, example: PAY-123 }
+        tenantId: { type: string, example: arcaence }
+        orderId: { type: string, example: ORD-1001 }
+        currency: { type: string, example: INR }
+        capturedAmount: { type: integer, example: 100000 }
+        refundedAmount: { type: integer, example: 0 }
+        status:
+          {
+            type: string,
+            enum: [AUTHORISED, CAPTURED, FAILED],
+            example: CAPTURED,
+          }
+
+    Refund:
+      type: object
+      properties:
+        refundId: { type: string, example: REF-55 }
+        paymentId: { type: string, example: PAY-123 }
+        amount: { type: integer, example: 30000 }
+        reason: { type: string, example: Damaged item }
+        status:
+          { type: string, enum: [PENDING, SUCCEEDED, FAILED], example: PENDING }

@@ -19,8 +19,13 @@ paths:
     post:
       summary: Record a payment
       operationId: recordPayment
-      description: Records a payment made for an order.
+      description: Records a payment made for an order. Repeats with the same Idempotency-Key must not record it twice.
       tags: [Payments]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, example: 5b1d2e44-payment-1 }
       requestBody:
         required: true
         content:
@@ -41,6 +46,8 @@ paths:
               schema: { $ref: "#/components/schemas/Payment" }
         "400":
           description: Missing or invalid field
+        "422":
+          description: Idempotency-Key already used with different details
   /payments/{paymentId}:
     get:
       summary: Read a payment
@@ -60,11 +67,53 @@ paths:
               schema: { $ref: "#/components/schemas/Payment" }
         "404":
           description: No such payment
+  /payments/{paymentId}/capture:
+    post:
+      summary: Capture an authorised payment
+      operationId: capturePayment
+      description: Takes the full authorised amount. Repeating it on a captured payment changes nothing.
+      tags: [Payments]
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string, example: PAY-123 }
+      responses:
+        "200":
+          description: Payment captured
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "404":
+          description: No such payment
+        "409":
+          description: Payment is cancelled or failed
+  /payments/{paymentId}/cancel:
+    post:
+      summary: Cancel an authorised payment
+      operationId: cancelPayment
+      description: Releases the hold before capture. Repeating it on a cancelled payment changes nothing.
+      tags: [Payments]
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string, example: PAY-123 }
+      responses:
+        "200":
+          description: Payment cancelled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "404":
+          description: No such payment
+        "409":
+          description: Payment is captured or failed
   /payments/{paymentId}/refunds:
     post:
       summary: Refund all or part of a payment
       operationId: createRefund
-      description: Refunds up to the captured amount not yet refunded. Repeats with the same Idempotency-Key must not refund twice.
+      description: Refundable balance is captured minus refunded minus pending refunds. Repeats with the same Idempotency-Key must not refund twice.
       tags: [Refunds]
       parameters:
         - name: paymentId
@@ -98,7 +147,7 @@ paths:
         "409":
           description: Payment is not in a refundable state
         "422":
-          description: Amount exceeds the refundable balance
+          description: Amount exceeds the refundable balance, or Idempotency-Key reused with different details
   /refunds/{refundId}:
     get:
       summary: Read a refund
@@ -127,12 +176,14 @@ components:
         tenantId: { type: string, example: arcaence }
         orderId: { type: string, example: ORD-1001 }
         currency: { type: string, example: INR }
+        amount: { type: integer, example: 100000 }
         capturedAmount: { type: integer, example: 100000 }
         refundedAmount: { type: integer, example: 0 }
+        pendingRefundAmount: { type: integer, example: 0 }
         status:
           {
             type: string,
-            enum: [AUTHORISED, CAPTURED, FAILED],
+            enum: [AUTHORISED, CAPTURED, CANCELLED, FAILED],
             example: CAPTURED,
           }
 

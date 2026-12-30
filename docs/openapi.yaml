@@ -46,8 +46,26 @@ paths:
               schema: { $ref: "#/components/schemas/Payment" }
         "400":
           description: Missing or invalid field
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/invalid-request
+                title: Missing or invalid field
+                status: 400
+                detail: currency is required
+                instance: /payments
         "422":
           description: Idempotency-Key already used with different details
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/idempotency-key-reused
+                title: Idempotency-Key reused
+                status: 422
+                detail: This key was already used with different payment details
+                instance: /payments
   /payments/{paymentId}:
     get:
       summary: Read a payment
@@ -67,6 +85,15 @@ paths:
               schema: { $ref: "#/components/schemas/Payment" }
         "404":
           description: No such payment
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/payment-not-found
+                title: No such payment
+                status: 404
+                detail: No payment has the id PAY-999
+                instance: /payments/PAY-999
   /payments/{paymentId}/capture:
     post:
       summary: Capture an authorised payment
@@ -86,8 +113,26 @@ paths:
               schema: { $ref: "#/components/schemas/Payment" }
         "404":
           description: No such payment
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/payment-not-found
+                title: No such payment
+                status: 404
+                detail: No payment has the id PAY-999
+                instance: /payments/PAY-999/capture
         "409":
           description: Payment is cancelled or failed
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/invalid-payment-state
+                title: Payment state does not allow this
+                status: 409
+                detail: A cancelled payment cannot be captured
+                instance: /payments/PAY-123/capture
   /payments/{paymentId}/cancel:
     post:
       summary: Cancel an authorised payment
@@ -107,8 +152,26 @@ paths:
               schema: { $ref: "#/components/schemas/Payment" }
         "404":
           description: No such payment
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/payment-not-found
+                title: No such payment
+                status: 404
+                detail: No payment has the id PAY-999
+                instance: /payments/PAY-999/cancel
         "409":
           description: Payment is captured or failed
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/invalid-payment-state
+                title: Payment state does not allow this
+                status: 409
+                detail: A captured payment cannot be cancelled
+                instance: /payments/PAY-123/cancel
   /payments/{paymentId}/refunds:
     post:
       summary: Refund all or part of a payment
@@ -142,12 +205,49 @@ paths:
               schema: { $ref: "#/components/schemas/Refund" }
         "400":
           description: Missing or invalid field
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/invalid-request
+                title: Missing or invalid field
+                status: 400
+                detail: reason is required
+                instance: /payments/PAY-123/refunds
         "404":
           description: No such payment
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/payment-not-found
+                title: No such payment
+                status: 404
+                detail: No payment has the id PAY-999
+                instance: /payments/PAY-999/refunds
         "409":
           description: Payment is not in a refundable state
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/invalid-payment-state
+                title: Payment state does not allow this
+                status: 409
+                detail: Only a captured payment can be refunded
+                instance: /payments/PAY-123/refunds
         "422":
           description: Amount exceeds the refundable balance, or Idempotency-Key reused with different details
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/refund-exceeds-balance
+                title: Refund exceeds refundable balance
+                status: 422
+                detail: Requested 999999999 but only 100000 can be refunded
+                instance: /payments/PAY-123/refunds
+                refundableAmount: 100000
   /refunds/{refundId}:
     get:
       summary: Read a refund
@@ -167,8 +267,28 @@ paths:
               schema: { $ref: "#/components/schemas/Refund" }
         "404":
           description: No such refund
+          content:
+            application/problem+json:
+              schema: { $ref: "#/components/schemas/Problem" }
+              example:
+                type: https://refunddesk.example/problems/refund-not-found
+                title: No such refund
+                status: 404
+                detail: No refund has the id REF-99
+                instance: /refunds/REF-99
 components:
   schemas:
+    Problem:
+      type: object
+      description: Standard error body (RFC 9457 Problem Details). Every error from this API uses it.
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri, example: "https://refunddesk.example/problems/payment-not-found" }
+        title: { type: string, example: No such payment }
+        status: { type: integer, example: 404 }
+        detail: { type: string, example: No payment has the id PAY-999 }
+        instance: { type: string, example: /payments/PAY-999 }
+        refundableAmount: { type: integer, description: Sent only when a refund exceeds the balance., example: 100000 }
     Payment:
       type: object
       properties:
